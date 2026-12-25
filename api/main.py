@@ -45,10 +45,10 @@ app = FastAPI(title="YT Lecture RAG", version="0.1.0", lifespan=lifespan)
 
 # The frontend can be hosted separately (for example as a Vercel static site).
 # Set YTRAG_CORS_ORIGINS to a comma-separated list of allowed site origins.
-_cors_origins = [origin.strip() for origin in os.getenv("YTRAG_CORS_ORIGINS", "").split(",") if origin.strip()]
+_cors_origins = [origin.strip() for origin in os.getenv("YTRAG_CORS_ORIGINS", "*").split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
+    allow_origins=_cors_origins or ["*"],
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
@@ -95,8 +95,11 @@ def stats():
 
 @app.post("/search")
 def search(payload: AskRequest, request: Request):
-    """Search the lecture index, with the same per-client limit as /ask."""
-    _rate_limit(request)
+    """The main endpoint. No LLM, so no quota, no latency, no hallucination.
+
+    Rate limiting is deliberately not applied here — this costs nothing beyond
+    one embedding and one vector query, so there is no reason to ration it.
+    """
     return search_only(payload.question, top_k=payload.top_k)
 
 

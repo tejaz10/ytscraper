@@ -6,13 +6,11 @@ the Protocol, so swapping the model is a config change plus `ytrag reindex`.
 
 import contextlib
 import io
-import math
 import re
 import sys
-from collections.abc import Iterable
 from typing import Protocol
 
-from ytrag.config import EMBED_BACKEND, EMBED_BATCH, EMBED_MODEL, EMBED_QUERY_PREFIX
+from ytrag.config import EMBED_BATCH, EMBED_MODEL, EMBED_QUERY_PREFIX
 
 # Noise the model loader prints from a compiled extension, which no env var
 # turns off. Filtered rather than suppressed wholesale: anything that is not
@@ -86,58 +84,12 @@ class SentenceTransformerEmbedder:
         return vector.tolist()
 
 
-class FastEmbedEmbedder:
-    """ONNX-backed embeddings for hosts where PyTorch exceeds the memory budget."""
-
-    def __init__(self, model_name: str = EMBED_MODEL, batch_size: int = EMBED_BATCH):
-        from fastembed import TextEmbedding
-
-        model_aliases = {
-            "all-MiniLM-L6-v2": "sentence-transformers/all-MiniLM-L6-v2",
-        }
-        self.name = model_name
-        self.batch_size = batch_size
-        self.model = TextEmbedding(
-            model_name=model_aliases.get(model_name, model_name),
-            threads=1,
-        )
-        self.dim = self.model.embedding_size
-
-    @staticmethod
-    def _normalize(vector: Iterable[float]) -> list[float]:
-        values = [float(value) for value in vector]
-        norm = math.sqrt(sum(value * value for value in values))
-        if norm == 0:
-            raise ValueError("Embedding model returned a zero-length vector.")
-        return [value / norm for value in values]
-
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        if not texts:
-            return []
-        vectors = self.model.embed(texts, batch_size=self.batch_size)
-        return [self._normalize(vector) for vector in vectors]
-
-    def embed_query(self, text: str) -> list[float]:
-        vector = next(
-            iter(self.model.embed([EMBED_QUERY_PREFIX + text], batch_size=1))
-        )
-        return self._normalize(vector)
-
-
 _EMBEDDER: Embedder | None = None
 
 
 def get_embedder() -> Embedder:
-    """Load the configured embedder once per process."""
+    """Load the embedder once per process — the model is 2.2GB."""
     global _EMBEDDER
     if _EMBEDDER is None:
-        if EMBED_BACKEND == "sentence-transformers":
-            _EMBEDDER = SentenceTransformerEmbedder()
-        elif EMBED_BACKEND == "fastembed":
-            _EMBEDDER = FastEmbedEmbedder()
-        else:
-            raise ValueError(
-                f"Unknown YTRAG_EMBED_BACKEND {EMBED_BACKEND!r}; "
-                "choose 'sentence-transformers' or 'fastembed'."
-            )
+        _EMBEDDER = SentenceTransformerEmbedder()
     return _EMBEDDER
