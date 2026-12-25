@@ -64,9 +64,9 @@ uv sync --extra cuda
 If your GPU is newer than the shipped `ctranslate2` build, `transcribe.py` catches the
 failure and falls back to CPU `int8` with a printed warning. Slower, still correct.
 
-**Embeddings run on CPU by default.** `uv` pulls the CPU build of torch from PyPI, so bge-m3
-embeds on the CPU — fine for querying, and a few minutes rather than seconds when reindexing
-a full playlist. To put it on the GPU (~3GB download):
+**Embeddings run on CPU by default.** uv installs PyTorch's CPU-only wheel on supported
+platforms. This avoids downloading GPU runtimes for local search and small-model indexing.
+To put it on the GPU (~3GB download):
 
 ```bash
 uv pip install torch --index-url https://download.pytorch.org/whl/cu124 --force-reinstall
