@@ -23,44 +23,40 @@ Open <http://127.0.0.1:8000>. Search works with the bundled index; a Groq or Gem
 key is needed for generated explanations. Local Qdrant is used by default, so no
 Qdrant account is needed for local use.
 
-## Host the full website online (Render example)
+## Host the full website online for free (Render)
 
-The API and web page can run together as one Python web service. A hosted Qdrant
-cluster is recommended because hosting services may replace local files during
-deploys or restarts.
+Render's free Web Service plan is **512 MB RAM** and sleeps after 15 minutes
+without traffic. The app's Python/PyTorch embedding model may exceed that memory
+limit; if the service repeatedly restarts or fails health checks, this project
+needs a host with more memory (which may not be free). Confirm the selected plan
+is **Free** before deploying; don't add a payment method or upgrade for this test.
 
-1. Create a Qdrant Cloud cluster and API key. Use its **full HTTPS cluster URL**,
-   not a shortened or partial endpoint.
-2. From PowerShell in the project folder, load the bundled vectors into that
-   cluster. Use your new Qdrant credentials; this command sends the vectors to
-   the cluster:
+1. Revoke any API keys previously pasted into chat. Search works without an LLM
+   key; summaries need a **newly rotated** Groq or Gemini key.
+2. In Render, choose **New → Web Service → Public Git Repository** and enter
+   `https://github.com/tejaz10/ytscraper`.
+3. Configure the service:
 
-   ```powershell
-   $env:QDRANT_URL = "https://YOUR-FULL-CLUSTER-ENDPOINT"
-   $env:QDRANT_API_KEY = "YOUR_NEW_QDRANT_KEY"
-   uv run ytrag load
-   Remove-Item Env:QDRANT_URL, Env:QDRANT_API_KEY
-   ```
+   - **Name:** `ytscraper`
+   - **Runtime:** Python 3
+   - **Branch:** `main`
+   - **Build command:** `pip install uv && uv sync --frozen --no-dev`
+   - **Start command:** `uv run ytrag load && uv run uvicorn api.main:app --host 0.0.0.0 --port $PORT`
+   - **Instance type:** **Free**
+   - **Environment variable:** `YTRAG_EMBED_MODEL` = `all-MiniLM-L6-v2`
 
-3. On [Render](https://render.com/), create a **Web Service** from your GitHub
-   repository. Use the repository root as the service root directory.
-4. Configure:
+4. Do not set `QDRANT_URL` or `QDRANT_API_KEY`: the start command imports the
+   bundled vectors into local Qdrant. Render's free filesystem is temporary, so
+   this reload happens on each start.
+5. To enable summaries, add `GROQ_API_KEY` or `GEMINI_API_KEY` in Render's
+   **Environment** settings as a secret. Never put a key in GitHub or the
+   browser. Search works without either key.
+6. Wait for deployment, then check `https://YOUR-SERVICE.onrender.com/health`
+   for `"status":"ok"` and open the service URL.
 
-   - **Build command:** `pip install uv && uv sync --frozen`
-   - **Start command:** `uv run uvicorn api.main:app --host 0.0.0.0 --port $PORT`
-   - **Environment variables** (Render dashboard, never in the repo):
-     - `QDRANT_URL` — the full cluster URL from step 1
-     - `QDRANT_API_KEY` — the new Qdrant key
-     - `GROQ_API_KEY` — a new/rotated Groq key (or use `GEMINI_API_KEY`)
-     - `YTRAG_EMBED_MODEL` — `all-MiniLM-L6-v2`
-5. Deploy. Wait for the model to finish loading, then open
-   `https://YOUR-SERVICE.onrender.com/health` and confirm it returns
-   `"status":"ok"`. Open the service root URL to use the website.
-
-Choose a host instance with enough memory for Python, PyTorch, and the embedding
-model (2 GB RAM or more is a safer starting point). Free instances can sleep,
-have limited memory, or restart; the first request after a restart may be slow.
-Hosting plans and limits can change, so check the provider's current pricing.
+Free Render services can sleep, restart, and lose local files. The first
+startup/restart can take a few minutes while the index and embedding model load.
+Free service hours and bandwidth are limited; check the current dashboard usage.
 
 **Credential safety:** the keys previously posted in chat should be revoked and
 replaced before use. Never put API keys in GitHub files, browser JavaScript, or
