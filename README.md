@@ -26,7 +26,7 @@ For Windows local setup and a step-by-step Render deployment, see
 | Playlist + audio | `yt-dlp` (Python API) |
 | Transcription | `faster-whisper` (CTranslate2), `large-v3`, batched |
 | Chunking | hand-written, time-window based |
-| Embeddings | `sentence-transformers` + `BAAI/bge-m3` (1024-dim) |
+| Embeddings | `sentence-transformers` + `all-MiniLM-L6-v2` (384-dim by default) |
 | Vector store | Qdrant |
 | LLM | Groq `openai/gpt-oss-120b` |
 | CLI | `typer` + `rich` |
@@ -52,13 +52,13 @@ deliberate choices:
 ```bash
 cd ytscraper
 uv venv --python 3.11
-uv sync
+uv sync --extra sentence-transformers
 ```
 
 The CUDA runtime libs that `ctranslate2` needs on Windows are an optional extra:
 
 ```bash
-uv sync --extra cuda
+uv sync --extra sentence-transformers --extra cuda
 ```
 
 If your GPU is newer than the shipped `ctranslate2` build, `transcribe.py` catches the
@@ -66,6 +66,8 @@ failure and falls back to CPU `int8` with a printed warning. Slower, still corre
 
 **Embeddings run on CPU by default.** uv installs PyTorch's CPU-only wheel on supported
 platforms. This avoids downloading GPU runtimes for local search and small-model indexing.
+Render's low-memory free tier uses the optional `fastembed` ONNX backend instead; set
+`YTRAG_EMBED_BACKEND=fastembed` there to use the same MiniLM model without PyTorch.
 To put it on the GPU (~3GB download):
 
 ```bash
@@ -239,15 +241,14 @@ downloads. This is the right answer for almost everyone.
 **2. Run it locally.** Clone, add a free Groq key and a free Qdrant cluster, then:
 
 ```bash
-uv sync
+uv sync --extra sentence-transformers
 YTRAG_EMBED_MODEL=all-MiniLM-L6-v2 uv run ytrag reindex
 uv run ytrag ask "memoization kya hota hai?"
 ```
 
-`reindex` finds the bundled `transcripts/` automatically. Takes a few minutes on a laptop
-CPU — no GPU, no audio downloads, no yt-dlp. Use `all-MiniLM-L6-v2` (90 MB) rather than the
-default bge-m3 (2.2 GB): retrieval on Hinglish is somewhat worse, but it runs comfortably on
-any machine. Their index costs ~7 MB in a free Qdrant tier.
+`reindex` finds the bundled `transcripts/` automatically. It takes a few minutes on a laptop
+CPU — no GPU, no audio downloads, no yt-dlp. The default MiniLM model is much smaller than
+bge-m3 and matches the bundled 384-dimensional search index.
 
 **3. Point it at their own playlist.** The full pipeline, on whatever content they have.
 That's the version that needs a GPU — and their own playlist is probably a lot shorter than
