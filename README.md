@@ -14,6 +14,9 @@ gets an answer **plus clickable links that jump to the exact second in the exact
 
 Every generic RAG demo returns a blob of text. This returns *a place in a video*.
 
+For Windows local setup and a step-by-step Render deployment, see
+[QUICKSTART.md](QUICKSTART.md).
+
 ---
 
 ## Stack
